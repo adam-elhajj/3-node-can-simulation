@@ -10,7 +10,7 @@
 #
 # Local:  python3 can_lab_colab.py   (needs: pip install python-can)
 #
-# Scope - what this is and is not:
+# What this is and is not:
 # * python-can's "virtual" interface is a pure-Python, in-process message
 #   queue. It is NOT a hardware CAN controller and does NOT model
 #   bit-level arbitration: if two nodes send at the same instant, both
@@ -19,7 +19,7 @@
 # * The true bitwise-arbitration demo lives in can-lab.html, which models
 #   arbitration explicitly. This script covers the real python-can API,
 #   multi-node message flow, and bus-load measurement.
-# * Do not describe either as hardware CAN work. See README.md for scope.
+# * Do not describe either as hardware CAN work. See README.md.
 #
 # Nodes (same roles/IDs/rates as the HTML lab):
 #   Node 1 powertrain: 0x100 @ 50 Hz, data = [throttle 0..100, seq]
