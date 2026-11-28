@@ -17,7 +17,7 @@ Verified Nov 27, 2026. Screenshots in `screenshots/`.
 |---|---|---|---|
 | Node 1, Powertrain | 0x100 | 50 Hz | Transmits throttle, 0 to 100, 2-byte frames |
 | Node 2, Body | 0x200 | 10 Hz | Follows throttle with a 5-LED gauge, transmits status |
-| Node 3, Diagnostics | listens | — | Logs every frame, measures bus load over a rolling 1 s window |
+| Node 3, Diagnostics | listens | - | Logs every frame, measures bus load over a rolling 1 s window |
 
 ## Run it
 
@@ -29,9 +29,9 @@ No install, no account, no hardware.
 
 The arbitration panel shows both IDs in binary, with the first differing bit highlighted: 0x100 = 00100000000, 0x180 = 00110000000. Check **Swap demo IDs** and click **Force collision** again to verify the winner flips.
 
-![Arbitration: 0x100 beats 0x180 at bit 7](screenshots/02-arbitration-0x100-wins.png)
+![Arbitration: 0x100 beats 0x180 at bit 7](screenshots/02-arbitration-0x100-wins-clean.png)
 
-![Running bus: 0.76% load, 185 frames at 3.1 s](screenshots/01-running-bus-load.png)
+![Running bus: 0.76% load, 185 frames at 3.1 s](screenshots/01-running-bus-load-clean.png)
 
 ## python-can
 
@@ -65,11 +65,11 @@ Software simulation and virtual bus. Not hardware CAN, not an ESP32 TWAI control
 
 ## Files
 
-- `can-lab.html` — browser lab, arbitration demo and bus-load meter
-- `can_lab_colab.py` — python-can virtual bus, 3 nodes, 10-second run
-- `CAN_TEST_PLAN.md` — demos and verification criteria
-- `CAN_WIRING.md` — node connections and modelling limits
-- `screenshots/` — verified run, Nov 27, 2026
+- `can-lab.html` - browser lab, arbitration demo and bus-load meter
+- `can_lab_colab.py` - python-can virtual bus, 3 nodes, 10-second run
+- `CAN_TEST_PLAN.md` - demos and verification criteria
+- `CAN_WIRING.md` - node connections and modelling limits
+- `screenshots/` - verified run, Nov 27, 2026
 
 ## Author
 
