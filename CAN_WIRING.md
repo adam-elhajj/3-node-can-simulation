@@ -75,7 +75,7 @@ practice - just not for this project.
 | Colab: frames stop at exactly 10 s | By design - `RUN_SECONDS = 10`. Raise it in the script to run longer. |
 | Node 3 count is a few frames below 600 | By design - a couple of frames can be in flight when the 10 s window ends. The script says this in its own output. |
 
-## Interview-ready facts this virtual wiring teaches you
+## Key facts this virtual wiring teaches you
 
 - Why CAN arbitration needs no central master: dominant `0` beats recessive `1`, bit by bit.
 - Why a lower numeric ID = higher priority, and why that guarantees the winner's frame is
