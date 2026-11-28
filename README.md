@@ -61,7 +61,7 @@ Bus load is calculated as frames per second x bits per frame / bitrate. Here: 60
 | Arbitration, 0x100 vs 0x180 | 0x100 wins at bit 7 | Node 1 wins, bit 7 |
 | Arbitration, swapped IDs | Winner flips | Node 2 wins with 0x100 |
 
-## Scope
+## What this is
 
 Software simulation and virtual bus. Not hardware CAN, not an ESP32 TWAI controller, not a transceiver or termination test, and does not model error frames or bus-off recovery.
 
