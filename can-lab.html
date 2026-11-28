@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LARC CAN Lab — 3-Node CAN 2.0 Simulation (Free, in-browser)</title>
+<style>
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; max-width: 980px; margin: 24px auto; padding: 0 16px; color: #111; background: #fafafa; }
+  h1 { font-size: 1.5rem; margin-bottom: 0; }
+  .sub { color: #555; margin-top: 4px; }
+  .cards { display: flex; gap: 12px; flex-wrap: wrap; margin: 16px 0; }
+  .card { border: 1px solid #ddd; border-radius: 8px; padding: 12px; background: #fff; flex: 1 1 280px; }
+  .card h2 { margin: 0 0 8px; font-size: 1.05rem; }
+  .big { font-size: 1.6rem; font-weight: 700; }
+  .led { display: inline-block; width: 22px; height: 22px; border-radius: 50%; background: #ddd; margin-right: 4px; border: 1px solid #999; }
+  .led.on { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+  button { padding: 8px 14px; margin-right: 8px; font-size: 0.95rem; cursor: pointer; }
+  table { width: 100%; border-collapse: collapse; font-family: ui-monospace, Menlo, monospace; font-size: 0.85rem; }
+  th, td { border-bottom: 1px solid #e5e5e5; text-align: left; padding: 4px 6px; }
+  .win { color: #15803d; font-weight: 700; }
+  .lose { color: #b91c1c; font-weight: 700; }
+  .mono { font-family: ui-monospace, Menlo, monospace; }
+  .note { background: #fffbeb; border: 1px solid #f59e0b; border-radius: 8px; padding: 10px 12px; margin-top: 16px; font-size: 0.92rem; }
+  .diffbit { background: #fde68a; padding: 0 3px; border-radius: 3px; font-weight: 700; }
+  #logWrap { max-height: 300px; overflow-y: auto; }
+</style>
+</head>
+<body>
+<h1>LARC CAN Lab — 3-Node CAN 2.0 Simulation</h1>
+<p class="sub">Free, in-browser, $0. A software model of a CAN 2.0B bus at 500 kbps. Not hardware — see the honesty note at the bottom.</p>
+
+<div>
+  <button id="btnStart">▶ Start bus</button>
+  <button id="btnStop">⏹ Stop bus</button>
+  <button id="btnCollide">⚡ Force collision (arbitration demo)</button>
+  <label><input type="checkbox" id="chkSwap"> Swap demo IDs (Node 1 → 0x180, Node 2 → 0x100)</label>
+  <button id="btnClear">Clear log</button>
+</div>
+
+<div class="cards">
+  <div class="card">
+    <h2>Bus status</h2>
+    <div>State: <span id="busState">Stopped</span></div>
+    <div>Sim time: <span id="simTime">0.0</span> s</div>
+    <div>Frames delivered: <span id="frameCount">0</span></div>
+    <div>Bus load (last 1 s, nominal): <span class="big" id="busLoad">0.00%</span></div>
+    <div style="font-size:0.85rem;color:#555">Load = Σ frame bits ÷ 500,000. One standard frame = 47 + 8×DLC bits before bit stuffing.</div>
+  </div>
+  <div class="card">
+    <h2>Node 1 — Powertrain (ID 0x100 @ 50 Hz)</h2>
+    <div>Simulated throttle (no pot needed): <span id="throttleVal">0</span> / 100</div>
+    <div><input type="range" id="throttleSlider" min="0" max="100" value="0" style="width:100%"></div>
+    <div style="font-size:0.85rem;color:#555">Drag the slider to change throttle, or leave it on Auto sweep.</div>
+    <label><input type="checkbox" id="chkAuto" checked> Auto sweep throttle</label>
+  </div>
+  <div class="card">
+    <h2>Node 2 — Body (ID 0x200 @ 10 Hz)</h2>
+    <div>LED bar gauge (follows Node 1 throttle):</div>
+    <div id="ledBar" style="margin:8px 0">
+      <span class="led" data-i="0"></span><span class="led" data-i="1"></span><span class="led" data-i="2"></span><span class="led" data-i="3"></span><span class="led" data-i="4"></span>
+    </div>
+    <div>LEDs lit: <span id="ledCount">0</span> / 5</div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Arbitration demo — last collision</h2>
+  <div id="arbResult">Press “Force collision” to run the demo.</div>
+  <div id="arbBits" class="mono" style="margin-top:8px"></div>
+</div>
+
+<div class="card">
+  <h2>Node 3 — Diagnostics log (all frames)</h2>
+  <div id="logWrap"><table>
+    <thead><tr><th>Time (s)</th><th>From</th><th>ID</th><th>DLC</th><th>Data</th><th>Result</th></tr></thead>
+    <tbody id="logBody"></tbody>
+  </table></div>
+</div>
+
+<div class="note">
+  <strong>Honesty note — what this is and is not.</strong>
+  This page is a <em>software model</em> of CAN 2.0B behaviour: bitwise arbitration (dominant 0 beats recessive 1),
+  standard 11-bit IDs, and frame-timing math at 500 kbps. It is <strong>not</strong> a hardware CAN controller, not an
+  ESP32 TWAI peripheral, and not a bench test on real silicon. Do not describe it as hardware CAN work. The honest
+  resume wording is in README.md. The physical-hardware version (ESP32 + SN65HVD230) is archived in
+  <span class="mono">hardware-version/</span>.
+</div>
+
+<script>
+// ---- Pure simulation core (no DOM access; unit-testable in Node) ----
+const BITRATE = 500000;
+
+// Standard CAN 2.0B frame, before bit stuffing:
+// SOF(1) + ID(11) + RTR(1) + IDE(1) + r0(1) + DLC(4) + Data(8*DLC)
+// + CRC(15) + CRC-delim(1) + ACK-slot(1) + ACK-delim(1) + EOF(7) + IFS(3)
+function frameBits(dlc) { return 47 + 8 * dlc; }
+
+function idBits(id) { return id.toString(2).padStart(11, '0'); }
+
+// Bitwise arbitration: compare IDs MSB-first. First differing bit decides:
+// the node transmitting dominant 0 wins; the other loses and retries.
+function arbitrate(idA, idB) {
+  if (idA === idB) return { winner: 'tie', firstDiffBit: -1 };
+  for (let bit = 10; bit >= 0; bit--) {
+    const a = (idA >> bit) & 1, b = (idB >> bit) & 1;
+    if (a !== b) return { winner: (a === 0 ? 'A' : 'B'), firstDiffBit: bit };
+  }
+  return { winner: 'tie', firstDiffBit: -1 };
+}
+
+// Throttle 0..100 -> LED bar count 0..5
+function ledsForThrottle(throttle) { return Math.min(5, Math.round(throttle / 20)); }
+
+// Bus-load % over a window: sum of frame bits / (bitrate * windowSeconds) * 100
+function busLoadPercent(frames, windowSeconds) {
+  if (windowSeconds <= 0) return 0;
+  const bits = frames.reduce((s, f) => s + frameBits(f.dlc), 0);
+  return (bits / (BITRATE * windowSeconds)) * 100;
+}
+
+// ---- Simulation engine (DOM wiring below is browser-only) ----
+const bus = {
+  running: false, t0: 0, seq1: 0,
+  queue: [],           // pending frames {from, id, dlc, data, batch}
+  delivered: [],       // delivered frames {from, id, dlc, data, t}
+  lastThrottle: 0,
+  timers: [],
+};
+
+function enqueue(frame) { bus.queue.push(frame); }
+
+function pumpBus(now) {
+  if (bus.queue.length === 0) return;
+  // Group frames enqueued in the same batch (a collision window).
+  const batchId = bus.queue[0].batch;
+  const batch = bus.queue.filter(f => f.batch === batchId);
+  bus.queue = bus.queue.filter(f => f.batch !== batchId);
+  let winner = batch[0];
+  if (batch.length > 1) {
+    // Lowest ID wins (bitwise, dominant 0 wins). Every other contender
+    // backs off and retries in a later slot (real CAN behaviour).
+    batch.sort((a, b) => a.id - b.id);
+    winner = batch[0];
+    if (typeof document !== 'undefined') showArbitration(batch[0], batch[1]);
+    for (const loser of batch.slice(1)) {
+      bus.queue.push({ ...loser, batch: 'retry-' + now + '-' + loser.from });
+      logFrame(loser, 'LOST arbitration — retrying', now);
+    }
+  }
+  deliver(winner, now);
+}
+
+function deliver(frame, now) {
+  bus.delivered.push({ ...frame, t: now });
+  if (frame.id === 0x100) bus.lastThrottle = frame.data[0];
+  logFrame(frame, 'Delivered', now);
+  if (typeof document !== 'undefined') refreshUI(now);
+}
+
+function node1Tick(now) {
+  const slider = (typeof document !== 'undefined') ? document.getElementById('throttleSlider') : null;
+  const auto = (typeof document !== 'undefined') ? document.getElementById('chkAuto').checked : true;
+  let throttle;
+  if (auto) {
+    // Triangle sweep 0 -> 100 -> 0 over 10 s (stands in for a potentiometer).
+    const phase = (now / 10000) % 2;
+    throttle = Math.round(phase < 1 ? phase * 100 : (2 - phase) * 100);
+    if (slider) slider.value = throttle;
+  } else {
+    throttle = slider ? parseInt(slider.value, 10) : 0;
+  }
+  bus.seq1++;
+  enqueue({ from: 'Node 1', id: 0x100, dlc: 2, data: [throttle, bus.seq1 & 0xFF], batch: 'n1-' + now });
+}
+
+function node2Tick(now) {
+  const leds = ledsForThrottle(bus.lastThrottle);
+  enqueue({ from: 'Node 2', id: 0x200, dlc: 2, data: [leds, 0x01], batch: 'n2-' + now });
+}
+
+function forceCollision(now, swap) {
+  const idA = swap ? 0x180 : 0x100; // Node 1's frame
+  const idB = swap ? 0x100 : 0x180; // Node 2's frame
+  enqueue({ from: 'Node 1', id: idA, dlc: 2, data: [0xAA, 0x00], batch: 'collide-' + now });
+  enqueue({ from: 'Node 2', id: idB, dlc: 2, data: [0xBB, 0x00], batch: 'collide-' + now });
+}
+
+// ---- Browser-only UI ----
+function logFrame(frame, result, now) {
+  if (typeof document === 'undefined') return;
+  const tr = document.createElement('tr');
+  const cls = result === 'Delivered' ? 'win' : 'lose';
+  tr.innerHTML = '<td>' + (now / 1000).toFixed(2) + '</td><td>' + frame.from + '</td><td>0x' +
+    frame.id.toString(16).toUpperCase().padStart(3, '0') + '</td><td>' + frame.dlc + '</td><td>' +
+    frame.data.map(b => b.toString(16).toUpperCase().padStart(2, '0')).join(' ') + '</td><td class="' + cls + '">' + result + '</td>';
+  document.getElementById('logBody').prepend(tr);
+}
+
+function showArbitration(a, b) {
+  const r = arbitrate(a.id, b.id);
+  const winner = r.winner === 'A' ? a : b;
+  const loser = r.winner === 'A' ? b : a;
+  const bitA = idBits(a.id), bitB = idBits(b.id);
+  let rowA = '', rowB = '';
+  for (let i = 0; i < 11; i++) {
+    const isDiff = (10 - i) === r.firstDiffBit;
+    rowA += isDiff ? '<span class="diffbit">' + bitA[i] + '</span>' : bitA[i];
+    rowB += isDiff ? '<span class="diffbit">' + bitB[i] + '</span>' : bitB[i];
+  }
+  document.getElementById('arbResult').innerHTML =
+    'Winner: <span class="win">' + winner.from + ' (0x' + winner.id.toString(16).toUpperCase() + ')</span>' +
+    ' — Loser: <span class="lose">' + loser.from + ' (0x' + loser.id.toString(16).toUpperCase() + ')</span>' +
+    '. Lower ID wins: at bit ' + r.firstDiffBit + ' the winner sends dominant 0 while the loser sends recessive 1. No frame is corrupted; the loser retries.';
+  document.getElementById('arbBits').innerHTML =
+    winner.from + ' 0x' + winner.id.toString(16).toUpperCase().padStart(3, '0') + ' = ' + rowA + '<br>' +
+    loser.from + ' 0x' + loser.id.toString(16).toUpperCase().padStart(3, '0') + ' = ' + rowB +
+    '<br><span style="font-size:0.85rem">(highlighted bit = first differing bit, MSB first)</span>';
+}
+
+function refreshUI(now) {
+  document.getElementById('simTime').textContent = (now / 1000).toFixed(1);
+  document.getElementById('frameCount').textContent = bus.delivered.length;
+  document.getElementById('throttleVal').textContent = bus.lastThrottle;
+  const leds = ledsForThrottle(bus.lastThrottle);
+  document.getElementById('ledCount').textContent = leds;
+  document.querySelectorAll('#ledBar .led').forEach((el, i) => el.classList.toggle('on', i < leds));
+  const windowStart = now - 1000;
+  const recent = bus.delivered.filter(f => f.t >= windowStart);
+  document.getElementById('busLoad').textContent = busLoadPercent(recent, 1).toFixed(2) + '%';
+}
+
+if (typeof document !== 'undefined') {
+  document.getElementById('btnStart').addEventListener('click', () => {
+    if (bus.running) return;
+    bus.running = true; bus.t0 = performance.now();
+    document.getElementById('busState').textContent = 'Running';
+    bus.timers.push(setInterval(() => { if (bus.running) node1Tick(performance.now() - bus.t0); }, 20));   // 50 Hz
+    bus.timers.push(setInterval(() => { if (bus.running) node2Tick(performance.now() - bus.t0); }, 100));  // 10 Hz
+    bus.timers.push(setInterval(() => { if (bus.running) pumpBus(performance.now() - bus.t0); }, 5));
+  });
+  document.getElementById('btnStop').addEventListener('click', () => {
+    bus.running = false;
+    bus.timers.forEach(clearInterval); bus.timers = [];
+    document.getElementById('busState').textContent = 'Stopped';
+  });
+  document.getElementById('btnCollide').addEventListener('click', () => {
+    if (!bus.running) { alert('Start the bus first.'); return; }
+    forceCollision(performance.now() - bus.t0, document.getElementById('chkSwap').checked);
+  });
+  document.getElementById('btnClear').addEventListener('click', () => {
+    document.getElementById('logBody').innerHTML = '';
+    bus.delivered = [];
+    document.getElementById('arbResult').textContent = 'Press “Force collision” to run the demo.';
+    document.getElementById('arbBits').innerHTML = '';
+  });
+}
+
+// Expose the pure core for Node-based unit tests (no DOM needed).
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { frameBits, idBits, arbitrate, ledsForThrottle, busLoadPercent, BITRATE };
+}
+</script>
+</body>
+</html>
