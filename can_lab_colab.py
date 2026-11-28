@@ -1,4 +1,4 @@
-# can_lab_colab.py — 3-node CAN traffic with python-can's virtual bus
+# can_lab_colab.py - 3-node CAN traffic with python-can's virtual bus
 # ----------------------------------------------------------------------
 # Runs in Google Colab (free, browser-based) OR on any local Python.
 #
@@ -10,7 +10,7 @@
 #
 # Local:  python3 can_lab_colab.py   (needs: pip install python-can)
 #
-# HONESTY — what this is and is not:
+# Scope - what this is and is not:
 # * python-can's "virtual" interface is a pure-Python, in-process message
 #   queue. It is NOT a hardware CAN controller and does NOT model
 #   bit-level arbitration: if two nodes send at the same instant, both
@@ -19,8 +19,7 @@
 # * The true bitwise-arbitration demo lives in can-lab.html, which models
 #   arbitration explicitly. This script covers the real python-can API,
 #   multi-node message flow, and bus-load measurement.
-# * Do not describe either as hardware CAN work. See README.md for the
-#   honest resume wording.
+# * Do not describe either as hardware CAN work. See README.md for scope.
 #
 # Nodes (same roles/IDs/rates as the HTML lab):
 #   Node 1 powertrain: 0x100 @ 50 Hz, data = [throttle 0..100, seq]
@@ -34,7 +33,7 @@ import can
 
 CHANNEL = "vcan0"
 RUN_SECONDS = 10
-BITRATE = 500_000  # bits/s — the rate the load math assumes
+BITRATE = 500_000  # bits/s - the rate the load math assumes
 
 
 def frame_bits(dlc: int) -> int:
@@ -46,7 +45,7 @@ def frame_bits(dlc: int) -> int:
 
 def arbitration_rule(id_a: int, id_b: int) -> int:
     """The CAN priority rule, evaluated in code: numerically lower ID wins.
-    This is a RULE CHECK, not a bus simulation — the virtual bus does not
+    This is a RULE CHECK, not a bus simulation - the virtual bus does not
     arbitrate. The real bitwise demo is in can-lab.html."""
     return min(id_a, id_b)
 
@@ -140,7 +139,7 @@ def main() -> None:
     print(f"Expected frames: ~{50 * RUN_SECONDS} x 0x100 + ~{10 * RUN_SECONDS} x 0x200 "
           f"= ~{60 * RUN_SECONDS} (Node 3 may miss a couple at shutdown)")
     print(f"Arbitration rule check: min(0x100, 0x180) = 0x{arbitration_rule(0x100, 0x180):03X} "
-          f"wins (rule only — virtual bus does not arbitrate; see can-lab.html)")
+          f"wins (rule only - virtual bus does not arbitrate; see can-lab.html)")
 
 
 if __name__ == "__main__":

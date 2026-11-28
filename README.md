@@ -5,7 +5,7 @@ A 3-node CAN 2.0 network at 500 kbps, implemented as a browser simulation and a 
 ## Results
 
 - **Arbitration:** 0x100 beats 0x180 at bit 7 in a forced collision. Swapping the IDs flips the winner to Node 2, confirming priority follows the ID, not the node.
-- **Bus load, browser lab:** **0.76%** at 500 kbps, 185 frames delivered in 3.1 s.
+- **Bus load, browser lab:** nominal **0.76%** at 500 kbps (60 frames/s x 63 bits / 500,000). Measured 0.74-0.77% across runs.
 - **Bus load, python-can:** **0.75%** at 500 kbps, **594 frames** received by Node 3 in 10 s, 37,422 bits total.
 - **Frame rate:** 60 frames/s, 50 Hz powertrain plus 10 Hz body status.
 
@@ -29,9 +29,11 @@ No install, no account, no hardware.
 
 The arbitration panel shows both IDs in binary, with the first differing bit highlighted: 0x100 = 00100000000, 0x180 = 00110000000. Check **Swap demo IDs** and click **Force collision** again to verify the winner flips.
 
-![Arbitration: 0x100 beats 0x180 at bit 7](screenshots/02-arbitration-0x100-wins-clean.png)
+![Arbitration: 0x100 beats 0x180 at bit 7, 0.74% load, 244 frames at 4.1 s](screenshots/02-arbitration-0x100-wins-clean.png)
 
-![Running bus: 0.76% load, 185 frames at 3.1 s](screenshots/01-running-bus-load-clean.png)
+![Arbitration swapped: 0x100 wins on Node 2, 0.77% load, 309 frames at 5.2 s](screenshots/03-arbitration-swapped-0x100-wins-node2.png)
+
+![Running bus: 0.77% load, 182 frames at 3.0 s](screenshots/01-running-bus-load-clean.png)
 
 ## python-can
 
@@ -54,7 +56,7 @@ Bus load is calculated as frames per second x bits per frame / bitrate. Here: 60
 
 | Check | Expected | Measured, Nov 27, 2026 |
 |---|---|---|
-| Bus load, browser lab | 0.76% | 0.76%, 185 frames in 3.1 s |
+| Bus load, browser lab | 0.76% nominal | 0.77%, 182 frames in 3.0 s (screenshot 01); 0.74%, 244 frames in 4.1 s (screenshot 02) |
 | Bus load, python-can | 0.76% | 0.75%, 594 frames in 10 s |
 | Arbitration, 0x100 vs 0x180 | 0x100 wins at bit 7 | Node 1 wins, bit 7 |
 | Arbitration, swapped IDs | Winner flips | Node 2 wins with 0x100 |
