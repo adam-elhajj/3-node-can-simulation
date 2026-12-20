@@ -1,0 +1,13 @@
+name: CI
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Python syntax check
+        run: python -m py_compile can_lab_colab.py
+      - name: Demo page present
+        run: test -f can-lab.html && test -f README.md
